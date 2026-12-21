@@ -178,18 +178,23 @@ async def import_guilds(db: Database, guilds: list) -> int:
         # Insert known channels
         for channel in known_channels:
             channel_id = str(channel.get("id"))
-            significance = channel.get("significance")
-            
-            if significance:
-                await db.execute(
-                    """
-                    INSERT INTO guild_known_channels
-                        (guild_id, channel_id, significance)
-                    VALUES (%s, %s, %s)
-                    ON DUPLICATE KEY UPDATE significance = VALUES(significance)
-                    """,
-                    (guild_id, channel_id, significance),
-                )
+            significances = channel.get("significance") or []
+
+            # Legacy Mongo stores channel significance as a list, like roles
+            if isinstance(significances, str):
+                significances = [significances]
+
+            for significance in significances:
+                if significance:
+                    await db.execute(
+                        """
+                        INSERT INTO guild_known_channels
+                            (guild_id, channel_id, significance)
+                        VALUES (%s, %s, %s)
+                        ON DUPLICATE KEY UPDATE significance = VALUES(significance)
+                        """,
+                        (guild_id, channel_id, significance),
+                    )
         
         count += 1
     
